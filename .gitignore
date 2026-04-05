@@ -1,0 +1,26 @@
+# CMake build directories
+cmake-build-*/
+build/
+build-*/
+
+# JetBrains IDE
+.idea/
+
+# Compiled binaries and libraries
+*.o
+*.a
+*.so
+*.out
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Runtime files
+*.log
+core
+core.*
+
+# Editor and OS files
+*.swp
+.DS_Store
