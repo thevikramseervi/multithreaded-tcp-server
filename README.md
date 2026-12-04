@@ -78,7 +78,7 @@ The queue limits pending work, while socket timeouts prevent inactive connection
 ## Build
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/thevikramseervi/multithreaded-tcp-server
 cd multithreaded-tcp-server
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -128,7 +128,7 @@ Example:
 Default configuration:
 
 | Parameter | Default |
-|---|---:|
+|---|---|
 | Address | 127.0.0.1 |
 | Port | 8080 |
 | Worker threads | 4 |
@@ -170,35 +170,92 @@ Test coverage includes:
 
 ## Performance Benchmarking
 
-Start the Release build of the server and execute:
+Performance benchmarking is conducted using a Python-based load-testing utility that simulates concurrent TCP clients communicating with the C++ server over the localhost interface.
+
+### Running the Benchmark
+
+Build the optimized Release configuration:
 
 ```bash
-python3 benchmarks/load_test.py --clients 8 --messages 1000 --size 64
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ```
 
-The benchmarking utility reports throughput, average latency, P50, P95, P99 and maximum latency.
+Start the server in one terminal. Specify the worker count being evaluated:
+
+```bash
+./build/multithreaded_tcp_server 2 64 30
+```
+
+Run the benchmark in another terminal:
+
+```bash
+python3 benchmarks/load_test.py --clients 32 --messages 1000 --size 64
+```
+
+Repeat the experiment for each worker configuration (1, 2, 4, 8 and 16), restarting the server with the corresponding worker count.
+
+The benchmarking utility reports:
+
+- Total messages processed.
+- Overall throughput (messages per second).
+- Average response latency.
+- P50 latency.
+- P95 latency.
+- P99 latency.
+- Maximum observed latency.
+
+### Benchmark Environment
+
+| Component | Specification |
+|---|---|
+| Processor | Intel Core i7-3770 @ 3.40 GHz |
+| Physical cores | 4 |
+| Logical processors | 8 |
+| Maximum CPU frequency | 3.90 GHz |
+| L3 cache | 8 MB |
+| RAM | 8 GB |
+| Operating system | Arch Linux (Rolling Release) |
+| Architecture | x86_64 |
+| Build configuration | Release |
+| Build system | CMake + Ninja |
+| Network | Localhost (Loopback Interface) |
+
+### Benchmark Workload
+
+- Concurrent client sessions: 32
+- Messages per client: 1,000
+- Total messages: 32,000
+- Message size: 64 bytes, including newline delimiter
+- Queue capacity: 64
+- Socket I/O timeout: 30 seconds
+- Network: Localhost
 
 ### Benchmark Results
 
-Environment:
+The server was evaluated using five different worker-thread configurations to understand the relationship between concurrency and performance.
 
-- CPU: [CPU model]
-- RAM: [RAM capacity]
-- Operating system: [Linux distribution]
-- Build configuration: Release
-- Network: Localhost
+Each configuration was benchmarked 11 times using an identical workload. The median of the measured results is reported.
 
-Workload: 8 client sessions, 1,000 messages per client, 64 bytes per message including the newline delimiter.
-
-| Workers | Throughput (msg/s) | P95 latency (ms) | P99 latency (ms) |
+| Worker threads | Throughput (msg/s) | P95 latency (ms) | P99 latency (ms) |
 |---:|---:|---:|---:|
-| 1 | TBD | TBD | TBD |
-| 2 | TBD | TBD | TBD |
-| 4 | TBD | TBD | TBD |
-| 8 | TBD | TBD | TBD |
-| 16 | TBD | TBD | TBD |
+| 1 | 22,310.61 | 0.078 | 0.097 |
+| **2** | **55,178.03** | **0.057** | **0.090** |
+| 4 | 51,952.34 | 0.132 | 0.179 |
+| 8 | 45,791.40 | 0.355 | 0.493 |
+| 16 | 45,301.30 | 0.775 | 1.080 |
 
-Results represent local end-to-end measurements and include benchmark-client overhead.
+### Benchmark Analysis
+
+- The 2-worker configuration achieved the highest median throughput of **55,178.03 messages per second**.
+- Compared with a single worker, two workers improved median throughput by approximately **147.3%**.
+- The 2-worker configuration also recorded the lowest P95 and P99 latency.
+- Increasing the worker count beyond two did not improve throughput under the tested workload.
+- The results demonstrate the importance of workload-specific thread-pool sizing and the trade-offs between concurrency, throughput and latency.
+
+These results identify two worker threads as the best-performing configuration among those tested on the benchmark hardware and workload.
+
+Results represent local end-to-end measurements and include benchmark-client overhead. Performance depends on hardware, operating-system scheduling, compiler optimizations and system load.
 
 ## Project Structure
 
